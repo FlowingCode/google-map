@@ -314,13 +314,14 @@ Polymer({
     /**
      * Version of the Google Maps API to use.
      * 
-     * 30-MAY-2025: change to current latest version 3.61.2 as 3.57 is a retired version 
+     * DEC-2026: use version 3.65, the last one that supports KmlLayer (available until May 2027),
+     * until KmlLayer is replaced (see #49)
      * See https://developers.google.com/maps/documentation/javascript/versions#version-updates
      * See release notes https://developers.google.com/maps/documentation/javascript/releases
      */
     version: {
       type: String,
-      value: '3.61.2',
+      value: '3.65',
     },
 
     /**
@@ -797,10 +798,15 @@ Polymer({
 
   _loadKml() {
     if (this.map && this.kml) {
-      const kmlfile = new google.maps.KmlLayer({
-        url: this.kml,
-        map: this.map,
-      });
+      try {
+        new google.maps.KmlLayer({
+          url: this.kml,
+          map: this.map,
+        });
+      } catch (error) {
+        // KmlLayer was removed in Maps JavaScript API 3.66: don't abort map initialization
+        console.error('google-map: unable to load KML', error);
+      }
     }
   },
 
