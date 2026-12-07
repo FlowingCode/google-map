@@ -30,14 +30,15 @@ suite('google-map', function() {
   test.skip('invalid lat/lng');
 
   test('noAutoTilt', function() {
-    map.addEventListener('google-map-ready', function(e) {
-      // When noAutoTilt is set, tilt is left at default (45).
-      assert.equal(map.map.getTilt(), 45);
-    });
-    map3.addEventListener('google-map-ready', function(e) {
-      // When noAutoTilt is set, tilt is set to 0.
-      assert.equal(map3.map.getTilt(), 0);
-    });
+    // Check the map options rather than map.getTilt(): raster maps
+    // always report a tilt of 0 since Maps JavaScript API 3.65.
+    var tilted = document.createElement('google-map');
+    tilted.tilt = 45;
+    // When noAutoTilt is not set, the map is created with the tilt property.
+    assert.equal(tilted._getMapOptions().tilt, 45);
+    // When noAutoTilt is set, the map is created with a tilt of 0.
+    tilted.noAutoTilt = true;
+    assert.equal(tilted._getMapOptions().tilt, 0);
   });
 
   // TODO: check toggling showCenterMarker to see if marker is added/removed from map.
