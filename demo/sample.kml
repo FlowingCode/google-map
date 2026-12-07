@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2">
+  <Document>
+    <name>google-map KML demo</name>
+    <Style id="pin">
+      <IconStyle>
+        <scale>1.2</scale>
+        <Icon>
+          <href>https://maps.google.com/mapfiles/kml/pushpin/ylw-pushpin.png</href>
+        </Icon>
+      </IconStyle>
+    </Style>
+    <Style id="route">
+      <LineStyle>
+        <color>ff0000ff</color>
+        <width>4</width>
+      </LineStyle>
+    </Style>
+    <Style id="area">
+      <LineStyle>
+        <color>ffff7f00</color>
+        <width>2</width>
+      </LineStyle>
+      <PolyStyle>
+        <color>66ff7f00</color>
+      </PolyStyle>
+    </Style>
+    <Placemark>
+      <name>Start</name>
+      <description><![CDATA[Styled point with a <b>custom icon</b>.]]></description>
+      <styleUrl>#pin</styleUrl>
+      <Point>
+        <coordinates>-87.6359,41.8789,0</coordinates>
+      </Point>
+    </Placemark>
+    <Placemark>
+      <name>End</name>
+      <description>Styled point with a custom icon.</description>
+      <styleUrl>#pin</styleUrl>
+      <Point>
+        <coordinates>-87.6167,41.8917,0</coordinates>
+      </Point>
+    </Placemark>
+    <Placemark>
+      <name>Unstyled point</name>
+      <Point>
+        <coordinates>-87.6244,41.8675,0</coordinates>
+      </Point>
+    </Placemark>
+    <Placemark>
+      <name>Route</name>
+      <description>Red line, 4px wide.</description>
+      <styleUrl>#route</styleUrl>
+      <LineString>
+        <coordinates>
+          -87.6359,41.8789,0
+          -87.6298,41.8822,0
+          -87.6244,41.8868,0
+          -87.6167,41.8917,0
+        </coordinates>
+      </LineString>
+    </Placemark>
+    <Placemark>
+      <name>Area</name>
+      <description>Blue polygon with a semi-transparent fill.</description>
+      <styleUrl>#area</styleUrl>
+      <Polygon>
+        <outerBoundaryIs>
+          <LinearRing>
+            <coordinates>
+              -87.6330,41.8700,0
+              -87.6150,41.8700,0
+              -87.6150,41.8640,0
+              -87.6330,41.8640,0
+              -87.6330,41.8700,0
+            </coordinates>
+          </LinearRing>
+        </outerBoundaryIs>
+      </Polygon>
+    </Placemark>
+  </Document>
+</kml>
