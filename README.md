@@ -73,6 +73,11 @@ For KML files (optional `kml` query parameter with the URL of another KML file):
 ```
 http://localhost:8000/demo/kml.html?api-key=YOUR_API_KEY
 ```
+For tilt and heading on vector maps (optional `map-id`, `raster=1` and `tilt` query parameters):
+
+```
+http://localhost:8000/demo/tilt.html?api-key=YOUR_API_KEY
+```
 
 ## Release notes
 
