@@ -396,14 +396,14 @@ Polymer({
     /**
      * Version of the Google Maps API to use.
      *
-     * DEC-2026: use version 3.65, the last one that supports KmlLayer (available until May 2027),
-     * until KmlLayer is replaced (see #49)
-     * See https://developers.google.com/maps/documentation/javascript/versions#version-updates
+     * Defaults to the quarterly channel. Avoid pinning a specific version: Google deletes
+     * old versions and then silently serves the default (weekly) channel instead.
+     * See https://developers.google.com/maps/documentation/javascript/versions
      * See release notes https://developers.google.com/maps/documentation/javascript/releases
      */
     version: {
       type: String,
-      value: '3.65',
+      value: 'quarterly',
     },
 
     /**
