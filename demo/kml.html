@@ -21,14 +21,17 @@
 
 <dom-bind>
   <template is="dom-bind">
-    <google-map latitude="41.876" longitude="-87.624" zoom="12" kml="https://developers.google.com/maps/documentation/javascript/examples/kml/westcampus.kml" api-key="[[apiKey]]"></google-map>
+    <google-map latitude="41.876" longitude="-87.624" zoom="12" kml="[[kml]]" api-key="[[apiKey]]"></google-map>
   </template>
 </dom-bind>
 
 <script>
 (function() {
   var t = document.querySelector('dom-bind');
-  var apiKey = new URLSearchParams(location.search).get('api-key'); 
+  var params = new URLSearchParams(location.search);
+  // a KML file from another origin must be served with CORS headers
+  t.kml = params.get('kml') || 'sample.kml';
+  var apiKey = params.get('api-key');
   if (apiKey) {
     t.apiKey = apiKey;
   } else if (location.origin === 'https://user-content-dot-custom-elements.appspot.com') {
