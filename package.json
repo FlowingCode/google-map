@@ -25,11 +25,12 @@
   "license": "Apache-2.0",
   "homepage": "https://elements.polymer-project.org/elements/google-map",
   "dependencies": {
-    "@googlemaps/markerclusterer": "^2.6.2",
     "@flowingcode/google-apis": "^3.1.0",
+    "@googlemaps/markerclusterer": "^2.6.2",
     "@polymer/iron-resizable-behavior": "^3.0.0-pre.1",
     "@polymer/iron-selector": "^3.0.0-pre.1",
-    "@polymer/polymer": "^3.0.0"
+    "@polymer/polymer": "^3.0.0",
+    "@tmcw/togeojson": "^7.1.4"
   },
   "scripts": {
     "start": "web-dev-server"

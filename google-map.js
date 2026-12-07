@@ -4,6 +4,74 @@ import { IronResizableBehavior } from '@polymer/iron-resizable-behavior/iron-res
 import './google-map-marker.js';
 import '@flowingcode/google-apis/google-maps-api.js';
 import { MarkerClusterer } from "@googlemaps/markerclusterer";
+import { kml as kmlToGeoJson } from '@tmcw/togeojson';
+
+// HTML allowed in KML descriptions: formatting elements only, with the listed attributes.
+// Any other element is unwrapped (its text and allowed children are kept), except for the
+// ones in KML_HTML_DROPPED, which are removed with their contents.
+const KML_HTML_ELEMENTS = new Map([
+  ['a', ['href', 'title']],
+  ['img', ['src', 'alt', 'title', 'width', 'height']],
+  ['td', ['colspan', 'rowspan']],
+  ['th', ['colspan', 'rowspan']],
+]);
+['b', 'blockquote', 'br', 'center', 'code', 'div', 'em', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
+  'hr', 'i', 'li', 'ol', 'p', 'pre', 'small', 'span', 'strong', 'sub', 'sup', 'table',
+  'tbody', 'tfoot', 'thead', 'tr', 'u', 'ul'].forEach((name) => KML_HTML_ELEMENTS.set(name, []));
+const KML_HTML_DROPPED = new Set(['embed', 'iframe', 'math', 'noscript', 'object', 'script',
+  'select', 'style', 'svg', 'template', 'textarea', 'title']);
+
+// Returns the URL resolved against baseUrl, or null unless it is http(s) or mailto.
+function safeKmlUrl(value, baseUrl) {
+  try {
+    const url = new URL(value, baseUrl);
+    return ['http:', 'https:', 'mailto:'].includes(url.protocol) ? url.href : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+// Builds a sanitized copy of the HTML of a KML description. The HTML is parsed into an inert
+// document, and only allowed elements, attributes and text are copied into new nodes, so the
+// result is never parsed again.
+function sanitizeKmlHtml(html, baseUrl) {
+  const copy = (source, target) => {
+    source.childNodes.forEach((node) => {
+      if (node.nodeType === Node.TEXT_NODE) {
+        target.appendChild(document.createTextNode(node.textContent));
+      } else if (node.nodeType === Node.ELEMENT_NODE) {
+        const name = node.localName.toLowerCase();
+        if (KML_HTML_DROPPED.has(name)) {
+          return;
+        }
+        const attributes = KML_HTML_ELEMENTS.get(name);
+        if (!attributes) {
+          copy(node, target);
+          return;
+        }
+        const element = document.createElement(name);
+        attributes.forEach((attribute) => {
+          let value = node.getAttribute(attribute);
+          if (value !== null && (attribute === 'href' || attribute === 'src')) {
+            value = safeKmlUrl(value, baseUrl);
+          }
+          if (value !== null) {
+            element.setAttribute(attribute, value);
+          }
+        });
+        if (name === 'a') {
+          element.setAttribute('target', '_blank');
+          element.setAttribute('rel', 'noopener noreferrer');
+        }
+        copy(node, element);
+        target.appendChild(element);
+      }
+    });
+  };
+  const fragment = document.createDocumentFragment();
+  copy(new DOMParser().parseFromString(html, 'text/html').body, fragment);
+  return fragment;
+}
 
 // Cluster renderer that always uses google.maps.Marker, for maps without a Map ID.
 // Same icon as the legacy branch of markerclusterer's DefaultRenderer (2.6.2).
@@ -253,12 +321,26 @@ Polymer({
     },
 
     /**
-     * A kml file to load.
+     * URL of a KML file to load.
+     *
+     * The file is fetched and rendered by the browser, so it must be served from the same
+     * origin or with CORS headers. Points, lines, polygons and their styles are supported;
+     * KMZ, NetworkLink, GroundOverlay and 3D geometries are not. Clicking a feature opens an
+     * InfoWindow with its name and description; the HTML of the description is sanitized,
+     * keeping only basic formatting, links and images.
      */
     kml: {
       type: String,
       value: null,
       observer: '_loadKml',
+    },
+
+    /**
+     * If set, the map viewport is not changed to fit the contents of the KML file.
+     */
+    kmlPreserveViewport: {
+      type: Boolean,
+      value: false,
     },
 
     /**
@@ -313,7 +395,7 @@ Polymer({
 
     /**
      * Version of the Google Maps API to use.
-     * 
+     *
      * DEC-2026: use version 3.65, the last one that supports KmlLayer (available until May 2027),
      * until KmlLayer is replaced (see #49)
      * See https://developers.google.com/maps/documentation/javascript/versions#version-updates
@@ -797,16 +879,134 @@ Polymer({
   },
 
   _loadKml() {
-    if (this.map && this.kml) {
-      try {
-        new google.maps.KmlLayer({
-          url: this.kml,
-          map: this.map,
+    if (!this.map) {
+      return; // _initGMap() calls this again once the map is created
+    }
+    this._clearKml();
+    if (!this.kml) {
+      return;
+    }
+
+    const url = this.kml;
+    const token = this._kmlToken = {};
+    fetch(url)
+      .then((response) => {
+        if (!response.ok) {
+          throw new Error(`${response.status} ${response.statusText}`);
+        }
+        return response.text().then((text) => ({ text, finalUrl: response.url }));
+      })
+      .then(({ text, finalUrl }) => {
+        if (token !== this._kmlToken) {
+          return; // superseded by a newer kml value
+        }
+        const doc = new DOMParser().parseFromString(text, 'application/xml');
+        if (doc.getElementsByTagName('parsererror').length > 0) {
+          throw new Error('Invalid KML file');
+        }
+        // relative URLs in the KML file are relative to the file (after redirects), not to the page
+        this._kmlBaseUrl = new URL(finalUrl || url, document.baseURI).href;
+        const geoJson = kmlToGeoJson(doc);
+        geoJson.features.forEach((feature) => {
+          const properties = feature.properties || {};
+          if (properties.icon) {
+            properties.icon = safeKmlUrl(properties.icon, this._kmlBaseUrl);
+          }
         });
-      } catch (error) {
-        // KmlLayer was removed in Maps JavaScript API 3.66: don't abort map initialization
-        console.error('google-map: unable to load KML', error);
+        this._renderKml(geoJson);
+      })
+      .catch((error) => {
+        if (token !== this._kmlToken) {
+          return;
+        }
+        console.error(`google-map: unable to load KML from ${url}`, error);
+        this.fire('google-map-kml-error', { url, error });
+      });
+  },
+
+  _renderKml(geoJson) {
+    const layer = this._kmlLayer = new google.maps.Data({ map: this.map });
+    layer.setStyle((feature) => this._getKmlFeatureStyle(feature));
+    layer.addListener('click', (event) => this._openKmlInfoWindow(event));
+    const features = layer.addGeoJson(geoJson);
+
+    if (!this.kmlPreserveViewport && !(this.fitToMarkers && this.markers.length > 0)) {
+      const bounds = new google.maps.LatLngBounds();
+      features.forEach((feature) => {
+        const geometry = feature.getGeometry();
+        if (geometry) {
+          geometry.forEachLatLng((latLng) => bounds.extend(latLng));
+        }
+      });
+      if (!bounds.isEmpty()) {
+        if (bounds.getNorthEast().equals(bounds.getSouthWest())) {
+          this.map.setCenter(bounds.getCenter()); // a single point: keep the current zoom
+        } else {
+          this.map.fitBounds(bounds);
+        }
       }
+    }
+  },
+
+  _getKmlFeatureStyle(feature) {
+    const style = {};
+    const set = (option, property) => {
+      const value = feature.getProperty(property);
+      if (value !== undefined && value !== null) {
+        style[option] = value;
+      }
+    };
+    set('strokeColor', 'stroke');
+    set('strokeWeight', 'stroke-width');
+    set('strokeOpacity', 'stroke-opacity');
+    set('fillColor', 'fill');
+    set('fillOpacity', 'fill-opacity');
+
+    const icon = feature.getProperty('icon');
+    if (icon) {
+      // KML icons are drawn 32px wide at scale 1, whatever the image size
+      const size = 32 * (feature.getProperty('icon-scale') ?? 1);
+      style.icon = { url: icon, scaledSize: new google.maps.Size(size, size) };
+    }
+    return style;
+  },
+
+  _openKmlInfoWindow(event) {
+    const name = event.feature.getProperty('name');
+    const description = event.feature.getProperty('description');
+    this.fire('google-map-kml-click', { feature: event.feature, latLng: event.latLng });
+    if (!name && !description) {
+      return;
+    }
+
+    const content = document.createElement('div');
+    if (name) {
+      const title = document.createElement('b');
+      title.textContent = name;
+      content.appendChild(title);
+    }
+    if (description) {
+      const body = document.createElement('div');
+      // togeojson returns {@type, value} for descriptions with HTML markup
+      const html = typeof description === 'object' ? description.value : description;
+      body.appendChild(sanitizeKmlHtml(html, this._kmlBaseUrl));
+      content.appendChild(body);
+    }
+
+    this._kmlInfoWindow = this._kmlInfoWindow || new google.maps.InfoWindow();
+    this._kmlInfoWindow.setContent(content);
+    this._kmlInfoWindow.setPosition(event.latLng);
+    this._kmlInfoWindow.open(this.map);
+  },
+
+  _clearKml() {
+    this._kmlToken = null;
+    if (this._kmlLayer) {
+      this._kmlLayer.setMap(null);
+      this._kmlLayer = null;
+    }
+    if (this._kmlInfoWindow) {
+      this._kmlInfoWindow.close();
     }
   },
 

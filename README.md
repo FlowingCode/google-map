@@ -12,6 +12,7 @@ Web components for embedding and interacting with Google Maps.
 * Draw polygons, polylines, and rectangles on the map (`google-map-poly`)
 * Define geographic points for use with poly elements (`google-map-point`)
 * Support for marker clustering
+* Load KML files on the map
 * Touch-and-hold gesture to simulate right-click on mobile
 
 ## Download release
@@ -66,6 +67,11 @@ For markers clustering (optional `map-id` and `custom-renderer=1` query paramete
 
 ```
 http://localhost:8000/demo/markers-clustering.html?api-key=YOUR_API_KEY
+```
+For KML files (optional `kml` query parameter with the URL of another KML file):
+
+```
+http://localhost:8000/demo/kml.html?api-key=YOUR_API_KEY
 ```
 
 ## Release notes
@@ -128,3 +134,22 @@ Advanced Markers require a [Map ID](https://developers.google.com/maps/documenta
       pin-background="#FBBC04" draggable="true"></google-map-advanced-marker>
 </google-map>
 ```
+
+## KML files
+
+Use the `kml` property to load a KML file on the map:
+
+```html
+<google-map api-key="YOUR_API_KEY" kml="maps/routes.kml"></google-map>
+```
+
+The map is fitted to the contents of the file, unless `kml-preserve-viewport` is set (since 3.11.0), or `fit-to-markers` is set and the map has markers, in which case the markers take precedence. Clicking a feature that has a name or description opens an info window with them.
+
+**Since 3.11.0**, KML files are downloaded by the browser and rendered with the [Data layer](https://developers.google.com/maps/documentation/javascript/datalayer), because Google removed `KmlLayer` from the Maps JavaScript API in version 3.66. This has some consequences:
+
+* **The KML file must be on the same origin as the page, or be served with [CORS](https://developer.mozilla.org/docs/Web/HTTP/Guides/CORS) headers.** Previously, KML files were downloaded by Google's servers, so any public URL worked. If the file is hosted somewhere else, either configure that server to send an `Access-Control-Allow-Origin` header that allows your page, or serve the file from your own application.
+* Points, lines and polygons are supported. KMZ files, `NetworkLink`, `GroundOverlay` and 3D geometries are not.
+* Supported styles: line color, width and opacity (`LineStyle`), fill color and opacity (`PolyStyle`), and icon image and scale (`IconStyle`). The icon `hotSpot`, `heading` and `color`, `LabelStyle` and `BalloonStyle` are not supported.
+* The HTML of descriptions is sanitized: only basic formatting, tables, links and images are kept, and scripts, event handlers, styles and other elements are removed.
+
+If a KML file can't be loaded, the error is logged to the console and a `google-map-kml-error` event is fired, with the URL and the error in its `detail`. Clicking a feature fires a `google-map-kml-click` event. Both events are available since 3.11.0.
