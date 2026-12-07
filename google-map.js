@@ -272,7 +272,9 @@ Polymer({
     },
 
     /**
-     * When set, prevents the map from tilting (when the zoom level and viewport supports it).
+     * When set, the map is created with a tilt of 0, ignoring the `tilt` property.
+     * Only has an effect on vector maps (with a Map ID): raster maps always show
+     * a top-down view.
      */
     noAutoTilt: {
       type: Boolean,
@@ -285,7 +287,7 @@ Polymer({
      */
     tilt: {
       type: Number,
-      value: 45,
+      value: 0,
       observer: '_tiltChanged',
       notify: true,
     },

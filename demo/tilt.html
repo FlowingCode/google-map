@@ -1,0 +1,103 @@
+<!doctype html>
+<html>
+<head>
+  <meta name="viewport" content="width=device-width, minimum-scale=1.0, initial-scale=1.0, user-scalable=yes">
+  <title>Google Map tilt and heading demo</title>
+  <script src="../node_modules/@webcomponents/webcomponentsjs/webcomponents-loader.js"></script>
+  <style>
+    body {
+      margin: 0;
+      height: 100vh;
+      font-family: sans-serif;
+    }
+    google-map {
+      height: 100%;
+    }
+    #controls {
+      position: absolute;
+      bottom: 30px;
+      left: 10px;
+      padding: 8px 12px;
+      background: white;
+      border-radius: 4px;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+      font-size: 14px;
+    }
+    #controls label {
+      display: block;
+      margin: 4px 0;
+    }
+    #controls input[type=range] {
+      vertical-align: middle;
+    }
+  </style>
+</head>
+<body class="fullbleed">
+
+<div id="controls">
+  <label>Tilt <input id="tilt" type="range" min="0" max="67.5" step="0.5"> <span id="tiltValue"></span></label>
+  <label>Heading <input id="heading" type="range" min="0" max="360" step="1"> <span id="headingValue"></span></label>
+  <label>Map type
+    <select id="mapType">
+      <option value="roadmap">roadmap</option>
+      <option value="satellite">satellite</option>
+      <option value="hybrid">hybrid</option>
+      <option value="terrain">terrain</option>
+    </select>
+  </label>
+  <div id="renderingType"></div>
+</div>
+
+<script type="module">
+import '../google-map.js';
+
+// Tilt and heading only apply to vector maps, which need a Map ID and the vector rendering type.
+// Optional query parameters:
+//   ?map-id=...  use another Map ID (default: DEMO_MAP_ID)
+//   ?raster=1    use a raster map (no Map ID), where tilt has no effect
+//   ?tilt=...    initial tilt (default: the component's default)
+const params = new URLSearchParams(location.search);
+const raster = !!params.get('raster');
+
+const map = document.createElement('google-map');
+map.apiKey = params.get('api-key');
+if (!raster) {
+  map.mapId = params.get('map-id') || 'DEMO_MAP_ID';
+  // A Map ID alone renders a raster map unless its cloud configuration says otherwise
+  map.additionalMapOptions = { renderingType: 'VECTOR' };
+}
+map.latitude = 41.8862;
+map.longitude = -87.6223;
+map.zoom = 17;
+if (params.get('tilt')) {
+  map.tilt = Number(params.get('tilt'));
+}
+document.body.insertBefore(map, document.body.firstChild);
+
+const tilt = document.getElementById('tilt');
+const heading = document.getElementById('heading');
+const mapType = document.getElementById('mapType');
+
+function update() {
+  tilt.value = map.tilt;
+  heading.value = map.heading;
+  mapType.value = map.mapType;
+  document.getElementById('tiltValue').textContent = map.tilt;
+  document.getElementById('headingValue').textContent = map.heading;
+}
+
+document.getElementById('renderingType').textContent =
+  raster ? 'Raster map (no Map ID)' : `Vector map (Map ID: ${map.mapId})`;
+
+tilt.addEventListener('input', () => map.tilt = Number(tilt.value));
+heading.addEventListener('input', () => map.heading = Number(heading.value));
+mapType.addEventListener('change', () => map.mapType = mapType.value);
+
+// The map can change these values itself (e.g. tilt is limited by zoom level)
+map.addEventListener('tilt-changed', update);
+map.addEventListener('heading-changed', update);
+map.addEventListener('map-type-changed', update);
+update();
+</script>
+</body>
+</html>
